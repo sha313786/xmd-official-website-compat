@@ -1,0 +1,13 @@
+(all agent edits)
+name: Keep InstaBox Alive
+on:
+  schedule:
+    - cron: '*/20 * * * *' # Runs every 20 minutes
+  workflow_dispatch: # Allows manual trigger from GitHub UI
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping InstaBox keepalive endpoint
+        run: |
+          curl -fsS --max-time 15 "${{ secrets.INSTABOX_URL }}"
