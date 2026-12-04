@@ -1,4 +1,3 @@
-(all agent edits)
 name: Keep InstaBox Alive
 on:
   schedule:
