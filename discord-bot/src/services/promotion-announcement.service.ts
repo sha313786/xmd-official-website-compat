@@ -236,7 +236,7 @@ export class PromotionAnnouncementService {
       announcedSet.add(cycle.id);
       await this.saveAnnouncedCycleIds(announced);
 
-      logger.success(
+      logger.info(
         `[PromoAnnounce] Announced cycle ${cycle.name} (${doublePromotions.length} double, ${singlePromotions.length} single).`
       );
     }
