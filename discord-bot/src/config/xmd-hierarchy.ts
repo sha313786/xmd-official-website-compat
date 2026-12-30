@@ -5,6 +5,10 @@ export const XMDHierarchyConfig = {
 
   roles: [
     {
+      name: "Chairman",
+      id: "1587946101825216695",
+    },
+    {
       name: "Director",
       id: "1525391222158659754",
     },

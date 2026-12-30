@@ -189,6 +189,7 @@ export function MemberForm({
 
           <SelectContent>
             <SelectItem value="Director">Director</SelectItem>
+            <SelectItem value="Chairman">Chairman</SelectItem>
             <SelectItem value="Chief">Chief</SelectItem>
             <SelectItem value="Assistant Chief">
               Assistant Chief

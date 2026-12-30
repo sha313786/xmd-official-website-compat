@@ -5,6 +5,7 @@ interface MemberRankFilterProps {
 
 const ranks = [
   "All",
+  "Chairman",
   "Director",
   "Chief",
   "Assistant Chief",

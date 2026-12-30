@@ -22,12 +22,14 @@ const RANKS = [
   "Assistant Chief",
   "Chief",
   "Director",
+  "Chairman",
 ] as const;
 
 const MANAGEMENT_RANKS = [
   "Assistant Chief",
   "Chief",
   "Director",
+  "Chairman",
 ] as const;
 
 const MAX_DOUBLE_PROMOTION_RANK = "Senior Consultant";

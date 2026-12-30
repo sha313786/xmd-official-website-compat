@@ -3,6 +3,7 @@ interface RankBadgeProps {
 }
 
 const rankColors: Record<string, string> = {
+  Chairman: "bg-yellow-500 text-black",
   Director: "bg-red-600 text-white",
   Chief: "bg-red-500 text-white",
   "Assistant Chief": "bg-orange-500 text-white",

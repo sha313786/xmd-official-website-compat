@@ -4,6 +4,7 @@ const MANAGEMENT_RANKS = [
   "Assistant Chief",
   "Chief",
   "Director",
+  "Chairman",
 ];
 
 export interface DashboardUser {
