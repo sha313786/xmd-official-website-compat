@@ -23,13 +23,36 @@ class XMDHierarchyService {
       );
     }
 
-    await this.createHierarchyMessage(
-      channel as TextChannel
-    );
+    const textChannel = channel as TextChannel;
+    await this.findExistingMessage(textChannel);
+    await this.update(textChannel);
 
     console.log(
       `[XMD HIERARCHY] Initialization completed. Message: ${this.hierarchyMessageId}`
     );
+  }
+
+  private async findExistingMessage(
+    channel: TextChannel
+  ): Promise<void> {
+    if (this.hierarchyMessageId) return;
+
+    const messages = await channel.messages.fetch({ limit: 50 });
+    const existing = messages.find(
+      (msg) =>
+        msg.author.id === channel.client.user?.id &&
+        msg.embeds.some(
+          (embed) =>
+            embed.footer?.text === XMDHierarchyConfig.FOOTER_IDENTIFIER
+        )
+    );
+
+    if (existing) {
+      this.hierarchyMessageId = existing.id;
+      console.log(
+        `[XMD HIERARCHY] Reusing existing message: ${existing.id}`
+      );
+    }
   }
 
   scheduleUpdate(guild: Guild): void {
@@ -101,6 +124,10 @@ class XMDHierarchyService {
       const embed = this.buildEmbed(guild);
 
       if (!this.hierarchyMessageId) {
+        await this.findExistingMessage(channel);
+      }
+
+      if (!this.hierarchyMessageId) {
         await this.createHierarchyMessage(channel);
         return;
       }
@@ -148,11 +175,16 @@ class XMDHierarchyService {
           member.roles.cache.has(role.id)
       );
 
-      const memberList = members.size
+      const rawList = members.size
         ? members
             .map((member) => `> ${member}`)
             .join("\n")
         : "> *No members*";
+
+      const memberList =
+        rawList.length > 1024
+          ? `${rawList.slice(0, 1000)}\n> *...and more*`
+          : rawList;
 
       embed.addFields({
         name: role.name,

@@ -4,6 +4,7 @@ import { Logger } from "../config/logger";
 import { dutyPanelService } from "../services/duty-panel.service";
 import { RankSyncService } from "../services/rank-sync.service";
 import { LeaveSyncService } from "../services/leave-sync.service";
+import { xmdHierarchyService } from "../services/xmd-hierarchy.service";
 
 export default {
   name: Events.ClientReady,
@@ -43,6 +44,14 @@ export default {
       Logger.success("Startup Discord leave sync completed.");
     } catch (error) {
       Logger.error("Failed startup Discord leave sync.", error);
+    }
+
+    try {
+      Logger.info("Initializing XMD Hierarchy message...");
+      await xmdHierarchyService.initialize(client);
+      Logger.success("XMD Hierarchy initialization completed.");
+    } catch (error) {
+      Logger.error("Failed to initialize XMD Hierarchy.", error);
     }
   },
 };
