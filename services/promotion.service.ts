@@ -52,14 +52,29 @@ export const promotionService = {
 
   async getDutyLogs(cycleId: string): Promise<DutyLog[]> {
     const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
-      .from("duty_logs")
-      .select("*")
-      .eq("cycle_id", cycleId)
-      .order("normalized_duty_date", { ascending: true });
+    const pageSize = 1000;
+    const allLogs: DutyLog[] = [];
+    let from = 0;
 
-    if (error) throw error;
-    return data ?? [];
+    while (true) {
+      const { data, error } = await supabase
+        .from("duty_logs")
+        .select("*")
+        .eq("cycle_id", cycleId)
+        .order("normalized_duty_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) throw error;
+
+      const batch = (data ?? []) as DutyLog[];
+      allLogs.push(...batch);
+
+      if (batch.length < pageSize) break;
+      from += pageSize;
+    }
+
+    return allLogs;
   },
 
   async getPromotionResults(cycleId: string): Promise<PromotionResult[]> {

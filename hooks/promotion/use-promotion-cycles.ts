@@ -135,18 +135,33 @@ export function useDutyLogs(cycleId?: string) {
 
     try {
       const supabase = createClient();
-      const { data, error } = await supabase
-        .from("duty_logs")
-        .select("*")
-        .eq("cycle_id", cycleId)
-        .order("normalized_duty_date", { ascending: true });
+      const pageSize = 1000;
+      const allLogs: DutyLog[] = [];
+      let from = 0;
 
-      if (error) {
-        console.error(error);
-        setLogs([]);
-      } else {
-        setLogs((data ?? []) as DutyLog[]);
+      while (true) {
+        const { data, error } = await supabase
+          .from("duty_logs")
+          .select("*")
+          .eq("cycle_id", cycleId)
+          .order("normalized_duty_date", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, from + pageSize - 1);
+
+        if (error) {
+          console.error(error);
+          setLogs([]);
+          return;
+        }
+
+        const batch = (data ?? []) as DutyLog[];
+        allLogs.push(...batch);
+
+        if (batch.length < pageSize) break;
+        from += pageSize;
       }
+
+      setLogs(allLogs);
     } catch (error) {
       console.error(error);
       setLogs([]);
@@ -214,8 +229,11 @@ export function usePromotionResults(cycleId?: string) {
     }
 
     const supabase = createClient();
+    const channelName = `promotion-results-live-${cycleId}-${Math.random()
+      .toString(36)
+      .slice(2, 9)}`;
     const channel = supabase
-      .channel(`promotion-results-live-${cycleId}`)
+      .channel(channelName)
       .on(
         "postgres_changes",
         {

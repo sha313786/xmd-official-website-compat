@@ -58,15 +58,24 @@ export const memberService = {
       >();
 
       if (activeCycle?.id) {
-        const { data: cycleLogs, error: logsError } = await supabase
-          .from("duty_logs")
-          .select("member_id, duty_hours, normalized_duty_date")
-          .eq("cycle_id", activeCycle.id);
+        const pageSize = 1000;
+        let from = 0;
 
-        if (logsError) {
-          console.error("Failed to load cycle duty logs:", logsError);
-        } else {
-          for (const log of cycleLogs ?? []) {
+        while (true) {
+          const { data: cycleLogs, error: logsError } = await supabase
+            .from("duty_logs")
+            .select("member_id, duty_hours, normalized_duty_date")
+            .eq("cycle_id", activeCycle.id)
+            .order("id", { ascending: true })
+            .range(from, from + pageSize - 1);
+
+          if (logsError) {
+            console.error("Failed to load cycle duty logs:", logsError);
+            break;
+          }
+
+          const batch = cycleLogs ?? [];
+          for (const log of batch) {
             const current = statsByMember.get(log.member_id) ?? {
               hours: 0,
               dates: new Set<string>(),
@@ -79,6 +88,9 @@ export const memberService = {
 
             statsByMember.set(log.member_id, current);
           }
+
+          if (batch.length < pageSize) break;
+          from += pageSize;
         }
       }
 

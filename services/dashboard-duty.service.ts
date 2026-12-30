@@ -133,25 +133,35 @@ export class DashboardDutyService {
     const cycleData = cycle as PromotionCycleRow | null;
 
     if (cycleData) {
-      const { data: cycleLogs, error: cycleLogsError } = await supabase
-        .from("duty_logs")
-        .select("duty_start, duty_end, duty_hours")
-        .eq("cycle_id", cycleData.id);
+      const pageSize = 1000;
+      let from = 0;
 
-      if (cycleLogsError) throw cycleLogsError;
+      while (true) {
+        const { data: cycleLogs, error: cycleLogsError } = await supabase
+          .from("duty_logs")
+          .select("duty_start, duty_end, duty_hours")
+          .eq("cycle_id", cycleData.id)
+          .order("id", { ascending: true })
+          .range(from, from + pageSize - 1);
 
-      const typedCycleLogs = (cycleLogs ?? []) as DutyLogRow[];
+        if (cycleLogsError) throw cycleLogsError;
 
-      for (const log of typedCycleLogs) {
-        if (log.duty_end) {
-          promotionCycleHours += Number(log.duty_hours ?? 0);
-        } else {
-          const start = new Date(log.duty_start).getTime();
-          promotionCycleHours += Math.max(
-            (now.getTime() - start) / 3600000,
-            0
-          );
+        const typedCycleLogs = (cycleLogs ?? []) as DutyLogRow[];
+
+        for (const log of typedCycleLogs) {
+          if (log.duty_end) {
+            promotionCycleHours += Number(log.duty_hours ?? 0);
+          } else {
+            const start = new Date(log.duty_start).getTime();
+            promotionCycleHours += Math.max(
+              (now.getTime() - start) / 3600000,
+              0
+            );
+          }
         }
+
+        if (typedCycleLogs.length < pageSize) break;
+        from += pageSize;
       }
     }
 
