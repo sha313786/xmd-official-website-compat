@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { promotionService } from "@/services/promotion.service";
+import { getMemberLeaveSummary } from "@/data/member-leaves";
 
 export const dynamic = "force-dynamic";
 
@@ -68,11 +69,23 @@ export async function GET(
       ])
     );
 
-    const data = results.map((result) => ({
-      ...result,
-      full_name:
-        memberMap.get(result.member_id) ?? "Unknown Member",
-    }));
+    const data = results.map((result) => {
+      const fullName =
+        memberMap.get(result.member_id) ?? "Unknown Member";
+      const leave = getMemberLeaveSummary(fullName);
+
+      return {
+        ...result,
+        full_name: fullName,
+        leave_days: leave.totalDays,
+        leave_details: leave.entries.map((entry) => ({
+          startDate: entry.startDate,
+          endDate: entry.endDate,
+          days: entry.days,
+          reason: entry.reason,
+        })),
+      };
+    });
 
     return NextResponse.json({
       success: true,

@@ -88,8 +88,22 @@ export function EligibleMembersTable() {
                       : ""}
                   </p>
 
-                  <div className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     {getBadge(member.promotion_type)}
+                    {(member.leave_days ?? 0) > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="border-sky-500/40 text-sky-400 text-xs"
+                        title={(member.leave_details ?? [])
+                          .map(
+                            (l) =>
+                              `${l.startDate} – ${l.endDate} (${l.days}d): ${l.reason}`
+                          )
+                          .join(" | ")}
+                      >
+                        LEAVE: {member.leave_days} {member.leave_days === 1 ? "Day" : "Days"}
+                      </Badge>
+                    )}
                   </div>
                 </div>
 
@@ -101,6 +115,12 @@ export function EligibleMembersTable() {
                   <p className="text-sm text-muted-foreground">
                     {member.duty_days} Duty Days
                   </p>
+
+                  {(member.leave_days ?? 0) > 0 && (
+                    <p className="text-xs text-sky-400">
+                      {member.leave_days} Leave {member.leave_days === 1 ? "Day" : "Days"}
+                    </p>
+                  )}
                 </div>
               </div>
             ))}

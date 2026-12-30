@@ -52,6 +52,14 @@ export interface PromotionResult {
   // NEW
   full_name?: string;
 
+  leave_days?: number;
+  leave_details?: {
+    startDate: string;
+    endDate: string;
+    days: number;
+    reason: string;
+  }[];
+
   current_rank: string;
   new_rank: string | null;
 

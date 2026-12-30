@@ -111,8 +111,22 @@ export function PromotionLeaderboard() {
                       : ""}
                   </p>
 
-                  <div className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     {getBadge(result.promotion_type, result.eligible)}
+                    {(result.leave_days ?? 0) > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="border-sky-500/40 text-sky-400 text-xs"
+                        title={(result.leave_details ?? [])
+                          .map(
+                            (l) =>
+                              `${l.startDate} – ${l.endDate} (${l.days}d): ${l.reason}`
+                          )
+                          .join(" | ")}
+                      >
+                        LEAVE: {result.leave_days} {result.leave_days === 1 ? "Day" : "Days"}
+                      </Badge>
+                    )}
                   </div>
                 </div>
 
@@ -124,6 +138,12 @@ export function PromotionLeaderboard() {
                   <p className="text-sm text-muted-foreground">
                     {result.duty_days} Duty Days
                   </p>
+
+                  {(result.leave_days ?? 0) > 0 && (
+                    <p className="text-xs text-sky-400">
+                      {result.leave_days} Leave {result.leave_days === 1 ? "Day" : "Days"}
+                    </p>
+                  )}
                 </div>
               </div>
             ))}
