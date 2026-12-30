@@ -55,6 +55,10 @@ export function ManagementRolesTable () {
                     {member.full_name ?? "Unknown Member"}
                   </p>
 
+                  <p className="text-sm text-muted-foreground">
+                    {member.current_rank}
+                  </p>
+
                   <div className="mt-2">
                     <Badge className="bg-blue-600 hover:bg-blue-600">
                       MANAGEMENT ROLE

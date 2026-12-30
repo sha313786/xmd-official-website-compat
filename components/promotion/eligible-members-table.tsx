@@ -80,6 +80,14 @@ export function EligibleMembersTable() {
                     {member.full_name ?? "Unknown Member"}
                   </p>
 
+                  <p className="text-sm text-muted-foreground">
+                    {member.current_rank}
+                    {member.new_rank &&
+                    member.new_rank !== member.current_rank
+                      ? ` → ${member.new_rank}`
+                      : ""}
+                  </p>
+
                   <div className="mt-2">
                     {getBadge(member.promotion_type)}
                   </div>

@@ -103,6 +103,14 @@ export function PromotionLeaderboard() {
                     {result.full_name ?? "Unknown Member"}
                   </p>
 
+                  <p className="text-sm text-muted-foreground">
+                    {result.current_rank}
+                    {result.new_rank &&
+                    result.new_rank !== result.current_rank
+                      ? ` → ${result.new_rank}`
+                      : ""}
+                  </p>
+
                   <div className="mt-2">
                     {getBadge(result.promotion_type, result.eligible)}
                   </div>
