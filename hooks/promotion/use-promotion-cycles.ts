@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 import { promotionCycleService } from "@/services/promotion-cycle.service";
 
@@ -31,12 +32,12 @@ export function usePromotionCycles() {
   }, []);
 
   useEffect(() => {
-  const id = requestAnimationFrame(() => {
-    void refresh();
-  });
+    const id = requestAnimationFrame(() => {
+      void refresh();
+    });
 
-  return () => cancelAnimationFrame(id);
-}, [refresh]);
+    return () => cancelAnimationFrame(id);
+  }, [refresh]);
 
   async function createCycle(data: {
     name: string;
@@ -92,7 +93,9 @@ export function useActivePromotionCycle() {
   useEffect(() => {
     async function loadCycle() {
       try {
-        const response = await fetch("/api/promotion/active-cycle");
+        const response = await fetch("/api/promotion/active-cycle", {
+          cache: "no-store",
+        });
         const result = await response.json();
 
         if (result.success) {
@@ -131,13 +134,18 @@ export function useDutyLogs(cycleId?: string) {
     setLoading(true);
 
     try {
-      const response = await fetch(`/api/promotion/duty-logs/${cycleId}`);
-      const result = await response.json();
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("duty_logs")
+        .select("*")
+        .eq("cycle_id", cycleId)
+        .order("normalized_duty_date", { ascending: true });
 
-      if (result.success) {
-        setLogs(result.data);
-      } else {
+      if (error) {
+        console.error(error);
         setLogs([]);
+      } else {
+        setLogs((data ?? []) as DutyLog[]);
       }
     } catch (error) {
       console.error(error);
@@ -148,12 +156,12 @@ export function useDutyLogs(cycleId?: string) {
   }, [cycleId]);
 
   useEffect(() => {
-  const id = requestAnimationFrame(() => {
-    void refresh();
-  });
+    const id = requestAnimationFrame(() => {
+      void refresh();
+    });
 
-  return () => cancelAnimationFrame(id);
-}, [refresh]);
+    return () => cancelAnimationFrame(id);
+  }, [refresh]);
 
   return {
     logs,
@@ -177,7 +185,8 @@ export function usePromotionResults(cycleId?: string) {
 
     try {
       const response = await fetch(
-        `/api/promotion/results/${cycleId}`
+        `/api/promotion/results/${cycleId}`,
+        { cache: "no-store" }
       );
 
       const result = await response.json();
@@ -196,12 +205,48 @@ export function usePromotionResults(cycleId?: string) {
   }, [cycleId]);
 
   useEffect(() => {
-  const id = requestAnimationFrame(() => {
-    void refresh();
-  });
+    const id = requestAnimationFrame(() => {
+      void refresh();
+    });
 
-  return () => cancelAnimationFrame(id);
-}, [refresh]);
+    if (!cycleId) {
+      return () => cancelAnimationFrame(id);
+    }
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`promotion-results-live-${cycleId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "duty_logs",
+          filter: `cycle_id=eq.${cycleId}`,
+        },
+        () => {
+          void refresh();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "promotion_results",
+          filter: `cycle_id=eq.${cycleId}`,
+        },
+        () => {
+          void refresh();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      cancelAnimationFrame(id);
+      void supabase.removeChannel(channel);
+    };
+  }, [cycleId, refresh]);
 
   return {
     results,

@@ -1,3 +1,4 @@
+import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
@@ -5,7 +6,7 @@ export async function middleware(request: NextRequest) {
   // Keep Supabase authentication/session handling
   const response = await updateSession(request);
 
-  const { pathname, origin } = request.nextUrl;
+  const { pathname } = request.nextUrl;
 
   // Always allow these routes
   if (
@@ -21,29 +22,37 @@ export async function middleware(request: NextRequest) {
   }
 
   try {
-    // Read maintenance status from your API
-    const apiResponse = await fetch(
-      `${origin}/api/settings/maintenance`,
-      {
-        headers: {
-          cookie: request.headers.get("cookie") ?? "",
+    // Check maintenance status directly via Supabase instead of self-fetching
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (supabaseUrl && supabaseAnonKey) {
+      const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll() {
+            // Session cookies are already refreshed by updateSession above.
+          },
         },
-        cache: "no-store",
-      }
-    );
+      });
 
-    if (apiResponse.ok) {
-      const { maintenanceMode } = await apiResponse.json();
+      const { data } = await supabase
+        .from("settings")
+        .select("data")
+        .eq("category", "general")
+        .single();
 
-      if (maintenanceMode) {
-        return NextResponse.redirect(
-          new URL("/maintenance", request.url)
-        );
+      const settings = (data?.data as { maintenanceMode?: boolean }) ?? {};
+
+      if (settings.maintenanceMode) {
+        return NextResponse.redirect(new URL("/maintenance", request.url));
       }
     }
   } catch (error) {
     console.error("Maintenance middleware:", error);
-    // Don't block the website if the API fails.
+    // Don't block the website if Supabase fails.
   }
 
   return response;

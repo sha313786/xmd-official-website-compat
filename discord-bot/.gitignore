@@ -1,5 +1,10 @@
-# Dependencies
+# Dependencies & cache
 node_modules/
+.npm/
+
+# Build output & archives
+dist/
+*.zip
 
 # Environment variables
 .env

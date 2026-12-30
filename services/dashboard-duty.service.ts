@@ -15,6 +15,7 @@ type MemberRow = {
 };
 
 type PromotionCycleRow = {
+  id: string;
   start_date: string;
   end_date: string;
 };
@@ -123,24 +124,21 @@ export class DashboardDutyService {
 
     const { data: cycle } = await supabase
       .from("promotion_cycles")
-      .select("start_date,end_date")
-      .lte("start_date", today.toISOString().split("T")[0])
-      .gte("end_date", today.toISOString().split("T")[0])
-      .single();
+      .select("id, start_date, end_date")
+      .eq("is_active", true)
+      .maybeSingle();
 
     let promotionCycleHours = 0;
 
     const cycleData = cycle as PromotionCycleRow | null;
 
     if (cycleData) {
-      const cycleStart = `${cycleData.start_date}T00:00:00`;
-      const cycleEnd = `${cycleData.end_date}T23:59:59`;
-
-      const { data: cycleLogs } = await supabase
+      const { data: cycleLogs, error: cycleLogsError } = await supabase
         .from("duty_logs")
-        .select("duty_start,duty_end,duty_hours")
-        .gte("duty_start", cycleStart)
-        .lte("duty_start", cycleEnd);
+        .select("duty_start, duty_end, duty_hours")
+        .eq("cycle_id", cycleData.id);
+
+      if (cycleLogsError) throw cycleLogsError;
 
       const typedCycleLogs = (cycleLogs ?? []) as DutyLogRow[];
 
@@ -149,8 +147,10 @@ export class DashboardDutyService {
           promotionCycleHours += Number(log.duty_hours ?? 0);
         } else {
           const start = new Date(log.duty_start).getTime();
-          promotionCycleHours +=
-            (now.getTime() - start) / 3600000;
+          promotionCycleHours += Math.max(
+            (now.getTime() - start) / 3600000,
+            0
+          );
         }
       }
     }

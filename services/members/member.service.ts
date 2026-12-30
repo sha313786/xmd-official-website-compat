@@ -38,39 +38,76 @@ export const memberService = {
 
     try {
       const supabase = createClient();
-      const { data, error } = await supabase
-        .from("members")
-        .select("*");
+      const [{ data, error }, { data: activeCycle }] = await Promise.all([
+        supabase.from("members").select("*"),
+        supabase
+          .from("promotion_cycles")
+          .select("id, required_hours")
+          .eq("is_active", true)
+          .maybeSingle(),
+      ]);
 
       if (error) {
         throw error;
       }
 
-      return await Promise.all(
-        (data ?? []).map(async (member: MemberRecord) => {
-          const stats =
-            await dutyService.getMemberDutyStats(
-              member.id
-            );
+      const requiredHours = Number(activeCycle?.required_hours ?? 25);
+      const statsByMember = new Map<
+        string,
+        { hours: number; dates: Set<string> }
+      >();
 
-          return {
-            id: member.id,
-            discordId: member.discord_id ?? "",
-            badgeNumber: member.badge_number,
-            fullName: member.full_name,
-            rank: member.rank,
-            department: member.department,
-            isSuperAdmin: member.is_super_admin ?? false,
-            avatar: buildAvatarUrl(member),
-            joinedAt: member.joined_at,
-            status: member.status ?? "Active",
+      if (activeCycle?.id) {
+        const { data: cycleLogs, error: logsError } = await supabase
+          .from("duty_logs")
+          .select("member_id, duty_hours, normalized_duty_date")
+          .eq("cycle_id", activeCycle.id);
 
-            dutyHours: stats.dutyHours,
-            dutyDays: stats.dutyDays,
-            promotionProgress: stats.progress,
-          };
-        })
-      );
+        if (logsError) {
+          console.error("Failed to load cycle duty logs:", logsError);
+        } else {
+          for (const log of cycleLogs ?? []) {
+            const current = statsByMember.get(log.member_id) ?? {
+              hours: 0,
+              dates: new Set<string>(),
+            };
+
+            current.hours += Number(log.duty_hours ?? 0);
+            if (log.normalized_duty_date) {
+              current.dates.add(log.normalized_duty_date);
+            }
+
+            statsByMember.set(log.member_id, current);
+          }
+        }
+      }
+
+      return (data ?? []).map((member: MemberRecord) => {
+        const entry = statsByMember.get(member.id);
+        const dutyHours = Number((entry?.hours ?? 0).toFixed(2));
+        const dutyDays = entry?.dates.size ?? 0;
+        const promotionProgress =
+          requiredHours > 0
+            ? Math.min(Math.round((dutyHours / requiredHours) * 100), 100)
+            : 0;
+
+        return {
+          id: member.id,
+          discordId: member.discord_id ?? "",
+          badgeNumber: member.badge_number,
+          fullName: member.full_name,
+          rank: member.rank,
+          department: member.department,
+          isSuperAdmin: member.is_super_admin ?? false,
+          avatar: buildAvatarUrl(member),
+          joinedAt: member.joined_at,
+          status: member.status ?? "Active",
+
+          dutyHours,
+          dutyDays,
+          promotionProgress,
+        };
+      });
     } catch (err) {
       console.error("FULL ERROR:", err);
       return [];
@@ -273,7 +310,7 @@ export const memberService = {
   },
 
   async delete(id: string) {
-    const supabase = await createClient();
+    const supabase = createClient();
     const { error } = await supabase
       .from("members")
       .delete()

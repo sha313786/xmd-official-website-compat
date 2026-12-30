@@ -80,16 +80,20 @@ export class DutyService {
       return emptyResult;
     }
 
-    const dutyHours = (dutyLogs ?? []).reduce(
-      (total, log) =>
-        total + Number(log.duty_hours ?? 0),
-      0
+    const dutyHours = Number(
+      (dutyLogs ?? [])
+        .reduce(
+          (total, log) =>
+            total + Number(log.duty_hours ?? 0),
+          0
+        )
+        .toFixed(2)
     );
 
     const dutyDays = new Set(
-      (dutyLogs ?? []).map(
-        (log) => log.normalized_duty_date
-      )
+      (dutyLogs ?? [])
+        .map((log) => log.normalized_duty_date)
+        .filter(Boolean)
     ).size;
 
     const requiredHours = Number(

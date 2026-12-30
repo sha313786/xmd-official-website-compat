@@ -4,8 +4,8 @@ import {
 } from "@/services";
 
 import { dutyService } from "@/services/duty-service";
-import { promotionService } from "@/services/promotion.service";
 import { PromotionEngine } from "@/services/promotion-engine.service";
+import { PromotionResult } from "@/types";
 
 import {
   MemberActivity,
@@ -51,15 +51,28 @@ export const memberDashboardService = {
           memberId
         );
 
-      let promotionResult = null;
+      let promotionResult: PromotionResult | null = null;
 
       try {
         if (dutyStats.cycleId) {
-          promotionResult =
-            await promotionService.getMemberResult(
-              dutyStats.cycleId,
-              memberId
-            );
+          const response = await fetch(
+            `/api/promotion/results/${dutyStats.cycleId}`,
+            { cache: "no-store" }
+          );
+
+          if (response.ok) {
+            const payload = (await response.json()) as {
+              success?: boolean;
+              data?: PromotionResult[];
+            };
+
+            if (payload.success && Array.isArray(payload.data)) {
+              promotionResult =
+                payload.data.find(
+                  (result) => result.member_id === memberId
+                ) ?? null;
+            }
+          }
         }
       } catch (error) {
         console.warn(

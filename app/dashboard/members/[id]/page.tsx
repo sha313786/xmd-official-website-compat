@@ -93,8 +93,14 @@ export default function MemberProfilePage() {
 
         <MemberStatCard
           label="Promotion Progress"
-          value="Coming Soon"
-          valueClassName="text-red-600"
+          value={`${Math.min(Math.max(Math.round(member.promotionProgress ?? 0), 0), 100)}%`}
+          valueClassName={
+            (member.promotionProgress ?? 0) >= 100
+              ? "text-green-500"
+              : (member.promotionProgress ?? 0) >= 50
+              ? "text-amber-500"
+              : "text-red-500"
+          }
         />
       </div>
     </div>

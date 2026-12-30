@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { promotionService } from "@/services/promotion.service";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(
   request: NextRequest,
@@ -11,14 +14,33 @@ export async function GET(
 
     const supabase = getSupabaseAdmin();
 
-    const { data: results, error } = await supabase
-      .from("promotion_results")
-      .select("*")
-      .eq("cycle_id", cycleId)
-      .order("position", { ascending: true });
+    // Calculate live results from duty_logs so leaderboard stays in sync
+    // with member dashboard & management dashboard hours without manual refresh.
+    let results: Array<Record<string, unknown> & { member_id: string }> = [];
 
-    if (error) {
-      throw error;
+    try {
+      const liveResults = await promotionService.calculateCycleResults(cycleId);
+      results = liveResults.map((result) => ({
+        ...result,
+        id: `${cycleId}-${result.member_id}`,
+      }));
+    } catch (calcError) {
+      console.warn(
+        "Live promotion calculation failed, falling back to stored results:",
+        calcError
+      );
+
+      const { data: storedResults, error } = await supabase
+        .from("promotion_results")
+        .select("*")
+        .eq("cycle_id", cycleId)
+        .order("position", { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      results = storedResults ?? [];
     }
 
     if (!results || results.length === 0) {

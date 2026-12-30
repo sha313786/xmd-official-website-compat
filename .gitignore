@@ -40,5 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Discord bot logs
+# Discord bot logs and archives
 discord-bot/logs/
+discord-bot.zip

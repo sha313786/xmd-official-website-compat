@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 import { memberDashboardService } from "@/services/members/member-dashboard.service";
 
@@ -64,12 +65,36 @@ export function useMemberDashboard(
     }, [memberId]);
 
   useEffect(() => {
-  const id = requestAnimationFrame(() => {
-    void loadDashboard();
-  });
+    const id = requestAnimationFrame(() => {
+      void loadDashboard();
+    });
 
-  return () => cancelAnimationFrame(id);
-}, [loadDashboard]);
+    if (!memberId) {
+      return () => cancelAnimationFrame(id);
+    }
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`member-dashboard-duty-${memberId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "duty_logs",
+          filter: `member_id=eq.${memberId}`,
+        },
+        () => {
+          void loadDashboard();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      cancelAnimationFrame(id);
+      void supabase.removeChannel(channel);
+    };
+  }, [memberId, loadDashboard]);
 
   return {
     dashboard,
