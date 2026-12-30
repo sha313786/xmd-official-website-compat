@@ -1,106 +1,14 @@
-import type { GuildMember } from "discord.js";
+import type { Client, GuildMember } from "discord.js";
 import { supabase } from "../config/supabase";
+import { XMDHierarchyConfig } from "../config/xmd-hierarchy";
 import { logger } from "../utils/logger";
-
-/**
- * XMD Discord role hierarchy.
- *
- * IMPORTANT:
- * Keep this ordered from highest rank to lowest rank.
- */
-const XMD_RANK_ROLES = [
-  {
-    name: "Director",
-    id: "1525391222158659754",
-  },
-  {
-    name: "Chief",
-    id: "1525391646936662066",
-  },
-  {
-    name: "Assistant Chief",
-    id: "1525391750103826524",
-  },
-  {
-    name: "Clinical Operations Head",
-    id: "1525391856140161045",
-  },
-  {
-    name: "Medical Supervisor",
-    id: "1525392168573992991",
-  },
-  {
-    name: "Operational Specialist",
-    id: "1525392204024123512",
-  },
-  {
-    name: "Medical Officer",
-    id: "1525392245216514128",
-  },
-  {
-    name: "Senior Specialist",
-    id: "1525392344973836380",
-  },
-  {
-    name: "Senior Surgeon",
-    id: "1525392415744331946",
-  },
-  {
-    name: "Surgeon",
-    id: "1525392467170426880",
-  },
-  {
-    name: "Assistant Surgeon",
-    id: "1525392517959520296",
-  },
-  {
-    name: "Senior Doctor",
-    id: "1525392704324899027",
-  },
-  {
-    name: "Doctor",
-    id: "1525392923217367111",
-  },
-  {
-    name: "Junior Doctor",
-    id: "1525392993824276531",
-  },
-  {
-    name: "Senior Consultant",
-    id: "1525393070621986906",
-  },
-  {
-    name: "Consultant",
-    id: "1525393143808131142",
-  },
-  {
-    name: "Head Nurse",
-    id: "1525393398092005386",
-  },
-  {
-    name: "Nurse",
-    id: "1525430047912099911",
-  },
-  {
-    name: "Paramedic",
-    id: "1525430179298676786",
-  },
-  {
-    name: "Trainee",
-    id: "1525393512466612267",
-  },
-  {
-    name: "Community Care",
-    id: "1525393594213597255",
-  },
-] as const;
 
 export class RankSyncService {
   /**
    * Get the highest XMD rank assigned to a Discord member.
    */
   static getRank(member: GuildMember): string | null {
-    for (const role of XMD_RANK_ROLES) {
+    for (const role of XMDHierarchyConfig.roles) {
       if (member.roles.cache.has(role.id)) {
         return role.name;
       }
@@ -110,36 +18,67 @@ export class RankSyncService {
   }
 
   /**
-   * Update the member's rank in Supabase.
+   * Update the member's rank in Supabase (and active promotion_results)
+   * whenever their Discord role changes or is promoted.
    */
   static async syncMember(member: GuildMember): Promise<string | null> {
     const rank = this.getRank(member);
 
     if (!rank) {
-      logger.warn(
-        `[RankSync] No XMD rank role found for ${member.user.tag} (${member.id})`
-      );
-
       return null;
+    }
+
+    const { data: existing, error: lookupError } = await supabase
+      .from("members")
+      .select("id, rank")
+      .eq("discord_id", member.id)
+      .maybeSingle();
+
+    if (lookupError) {
+      logger.error(
+        `[RankSync] Failed to look up ${member.user.tag}: ${lookupError.message}`
+      );
+      throw lookupError;
+    }
+
+    // Ignore Discord members that are not linked to the website
+    if (!existing) {
+      return null;
+    }
+
+    if (existing.rank === rank) {
+      return rank;
     }
 
     const { error } = await supabase
       .from("members")
-      .update({
-        rank,
-      })
-      .eq("discord_id", member.id);
+      .update({ rank })
+      .eq("id", existing.id);
 
     if (error) {
       logger.error(
         `[RankSync] Failed to update ${member.user.tag}: ${error.message}`
       );
-
       throw error;
     }
 
+    // Keep active cycle promotion_results.current_rank in sync after promotion
+    const { data: activeCycle } = await supabase
+      .from("promotion_cycles")
+      .select("id")
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (activeCycle?.id) {
+      await supabase
+        .from("promotion_results")
+        .update({ current_rank: rank })
+        .eq("cycle_id", activeCycle.id)
+        .eq("member_id", existing.id);
+    }
+
     logger.info(
-      `[RankSync] ${member.user.tag} (${member.id}) → ${rank}`
+      `[RankSync] ${member.user.tag} (${member.id}) ${existing.rank} → ${rank}`
     );
 
     return rank;
@@ -152,12 +91,38 @@ export class RankSyncService {
   static async syncGuildMembers(
     members: GuildMember[]
   ): Promise<void> {
+    let updated = 0;
+
     for (const member of members) {
+      if (member.user.bot) continue;
+
       try {
-        await this.syncMember(member);
+        const result = await this.syncMember(member);
+        if (result) updated++;
       } catch (error) {
         logger.error(
           `[RankSync] Failed to sync ${member.user.tag}:`,
+          error
+        );
+      }
+    }
+
+    logger.info(
+      `[RankSync] Guild sync finished (${updated} linked members checked).`
+    );
+  }
+
+  /**
+   * Run a full rank sync across all guilds on bot startup.
+   */
+  static async syncAllGuilds(client: Client): Promise<void> {
+    for (const guild of client.guilds.cache.values()) {
+      try {
+        const members = await guild.members.fetch();
+        await this.syncGuildMembers([...members.values()]);
+      } catch (error) {
+        logger.error(
+          `[RankSync] Failed to fetch/sync guild ${guild.name}:`,
           error
         );
       }
