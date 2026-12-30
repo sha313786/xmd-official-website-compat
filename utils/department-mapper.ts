@@ -37,6 +37,7 @@ export const ADMINISTRATION_RANKS = [
 export const MANAGEMENT_RANKS = [
   "Chief",
   "Director",
+  "Chairman",
 ] as const;
 
 export type Department =
@@ -71,6 +72,7 @@ export const DEPARTMENT_MAP: Record<string, Department> = {
   // Management
   "Chief": "Management",
   "Director": "Management",
+  "Chairman": "Management",
 };
 
 /**
