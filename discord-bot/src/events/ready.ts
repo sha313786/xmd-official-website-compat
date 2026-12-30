@@ -3,6 +3,7 @@ import { Events } from "discord.js";
 import { Logger } from "../config/logger";
 import { dutyPanelService } from "../services/duty-panel.service";
 import { RankSyncService } from "../services/rank-sync.service";
+import { LeaveSyncService } from "../services/leave-sync.service";
 
 export default {
   name: Events.ClientReady,
@@ -34,6 +35,14 @@ export default {
       Logger.success("Startup Discord rank sync completed.");
     } catch (error) {
       Logger.error("Failed startup Discord rank sync.", error);
+    }
+
+    try {
+      Logger.info("Running startup Discord leave sync...");
+      await LeaveSyncService.syncChannel(client);
+      Logger.success("Startup Discord leave sync completed.");
+    } catch (error) {
+      Logger.error("Failed startup Discord leave sync.", error);
     }
   },
 };
