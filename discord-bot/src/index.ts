@@ -16,6 +16,7 @@ import { HealthService } from "./services/health.service";
 import { StatusDashboardService } from "./services/status-dashboard.service";
 import { RecruitmentDMMonitorService } from "./services/recruitment-dm-monitor.service";
 import { dutyService } from "./services/duty.service";
+import { PromotionAnnouncementService } from "./services/promotion-announcement.service";
 
 let lastLoginError: string | null = null;
 let isConnecting = false;
@@ -289,6 +290,25 @@ client.once(Events.ClientReady, (readyClient) => {
 
   Logger.info(
     "⏰ 1:15 AM IST Auto Off-Duty cron job scheduled."
+  );
+
+  // Daily Promotion Cycle Completion Check at 9:00 AM IST
+  cron.schedule(
+    "0 9 * * *",
+    async () => {
+      try {
+        await PromotionAnnouncementService.checkAndAnnounce(client);
+      } catch (cronErr) {
+        Logger.error("Error during promotion announcement check:", cronErr);
+      }
+    },
+    {
+      timezone: "Asia/Kolkata",
+    }
+  );
+
+  Logger.info(
+    "🎉 9:00 AM IST Promotion Cycle announcement cron scheduled."
   );
 });
 

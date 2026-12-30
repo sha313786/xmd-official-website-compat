@@ -5,6 +5,7 @@ import { dutyPanelService } from "../services/duty-panel.service";
 import { RankSyncService } from "../services/rank-sync.service";
 import { LeaveSyncService } from "../services/leave-sync.service";
 import { xmdHierarchyService } from "../services/xmd-hierarchy.service";
+import { PromotionAnnouncementService } from "../services/promotion-announcement.service";
 
 export default {
   name: Events.ClientReady,
@@ -52,6 +53,13 @@ export default {
       Logger.success("XMD Hierarchy initialization completed.");
     } catch (error) {
       Logger.error("Failed to initialize XMD Hierarchy.", error);
+    }
+
+    try {
+      Logger.info("Checking for completed promotion cycles to announce...");
+      await PromotionAnnouncementService.checkAndAnnounce(client);
+    } catch (error) {
+      Logger.error("Failed startup promotion announcement check.", error);
     }
   },
 };
