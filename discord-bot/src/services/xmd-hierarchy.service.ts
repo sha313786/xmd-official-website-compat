@@ -87,12 +87,27 @@ class XMDHierarchyService {
     }, 1000);
   }
 
+  private async ensureMembers(guild: Guild): Promise<void> {
+    if (guild.members.cache.size > 1) {
+      return;
+    }
+
+    try {
+      await guild.members.fetch();
+    } catch (error) {
+      console.warn(
+        "[XMD HIERARCHY] Using cached members due to fetch error:",
+        error
+      );
+    }
+  }
+
   private async createHierarchyMessage(
     channel: TextChannel
   ): Promise<void> {
     const guild = channel.guild;
 
-    await guild.members.fetch();
+    await this.ensureMembers(guild);
 
     const embed = this.buildEmbed(guild);
 
@@ -119,7 +134,7 @@ class XMDHierarchyService {
     try {
       const guild = channel.guild;
 
-      await guild.members.fetch();
+      await this.ensureMembers(guild);
 
       const embed = this.buildEmbed(guild);
 
